@@ -312,6 +312,26 @@ function initSchema(PDO $pdo): void {
         $pdo->exec("UPDATE cleaning_types SET requires_tva_ticket = 0 WHERE label IN ('Intérieur', 'Autre')");
     }
 
+    // One-time correction: ticket TVA obligatoire uniquement pour les véhicules.
+    // Les types non-véhicule créés avant cette correction avaient le flag à 1 par défaut.
+    $recalcDone = $pdo->query("SELECT value FROM settings WHERE \"key\" = 'tva_ticket_vehicle_recalc_v1'")->fetchColumn();
+    if ($recalcDone === false) {
+        $vehKeywords = ['voiture','auto','véhicule','vehicule','moto','scooter','camion',
+                        'camionnette','utilitaire','suv','4x4','quad','bateau','jetski',
+                        'jet ski','caravane','camping-car','mobilhome'];
+        $typesToFix = $pdo->query("SELECT id, label FROM cleaning_types")->fetchAll(PDO::FETCH_ASSOC);
+        $upd = $pdo->prepare("UPDATE cleaning_types SET requires_tva_ticket = ? WHERE id = ?");
+        foreach ($typesToFix as $tf) {
+            $label = mb_strtolower($tf['label'] ?? '');
+            $isVehicle = false;
+            foreach ($vehKeywords as $kw) {
+                if ($kw !== '' && str_contains($label, $kw)) { $isVehicle = true; break; }
+            }
+            $upd->execute([$isVehicle ? 1 : 0, $tf['id']]);
+        }
+        $pdo->prepare("INSERT OR REPLACE INTO settings (\"key\", value) VALUES ('tva_ticket_vehicle_recalc_v1', '1')")->execute();
+    }
+
     // daily_close (seals a given date — Phase 2 use)
     $pdo->exec("CREATE TABLE IF NOT EXISTS daily_close (
         date         TEXT PRIMARY KEY,

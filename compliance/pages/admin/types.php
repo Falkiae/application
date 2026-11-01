@@ -57,10 +57,10 @@ $msg = $_GET['msg'] ?? '';
             <div class="form-group">
                 <label class="form-label">Ticket TVA obligatoire</label>
                 <label class="toggle-switch">
-                    <input type="checkbox" id="typeRequiresTva" value="1" checked>
+                    <input type="checkbox" id="typeRequiresTva" value="1">
                     <span class="toggle-slider"></span>
                 </label>
-                <p class="step-note">Activer pour les véhicules (obligation légale sans facture)</p>
+                <p class="step-note">Activer uniquement pour les véhicules (voiture, moto, camion, bateau…). Obligation légale uniquement sans facture.</p>
             </div>
             <div id="typeError" class="alert alert-error" style="display:none"></div>
         </div>
@@ -75,7 +75,7 @@ $msg = $_GET['msg'] ?? '';
 function showTypeForm() {
     document.getElementById('typeId').value = '';
     document.getElementById('typeLabel').value = '';
-    document.getElementById('typeRequiresTva').checked = true;
+    document.getElementById('typeRequiresTva').checked = false;
     document.getElementById('typeModalTitle').textContent = 'Ajouter un type de nettoyage';
     document.getElementById('typeError').style.display = 'none';
     document.getElementById('typeModal').classList.add('open');
