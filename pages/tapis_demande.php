@@ -50,8 +50,8 @@ $tel = preg_replace('/[^\d+]/', '', (string) $d['telephone']);
         </div>
 
         <dl class="tp-dl">
-            <?php if ($d['mode'] !== 'atelier'): ?>
-            <div><dt>Enlèvement souhaité</dt><dd><?= htmlspecialchars($fmtJour($d['date_collecte'])) ?><?= $d['creneau'] ? ' · ' . htmlspecialchars($d['creneau']) : '' ?></dd></div>
+            <?php if ($d['date_collecte']): ?>
+            <div><dt><?= $d['mode'] === 'atelier' ? "Dépôt prévu à l'atelier" : 'Enlèvement souhaité' ?></dt><dd><?= htmlspecialchars($fmtJour($d['date_collecte'])) ?><?= $d['creneau'] ? ' · ' . htmlspecialchars($d['creneau']) : '' ?></dd></div>
             <?php endif; ?>
             <?php if ($d['remarques']): ?><div><dt>Remarques du client</dt><dd><?= nl2br(htmlspecialchars($d['remarques'])) ?></dd></div><?php endif; ?>
             <?php if (!empty($payload['engagement']['accepte_le'])): ?><div><dt>Engagement de présence</dt><dd>Accepté le <?= htmlspecialchars(date('d/m/Y à H:i', strtotime($payload['engagement']['accepte_le']))) ?></dd></div><?php endif; ?>

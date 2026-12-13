@@ -122,7 +122,7 @@ $fmtJour = fn($d) => $d ? $jours[(int) date('w', strtotime($d))] . ' ' . date('d
                 <div class="tp-card-meta">
                     <span><?= (int) $d['nb'] ?> tapis</span>
                     <?php if ($commune): ?><span><?= htmlspecialchars($commune) ?></span><?php endif; ?>
-                    <?php if ($d['mode'] !== 'atelier' && $d['date_collecte']): ?><span>Collecte <?= htmlspecialchars($fmtJour($d['date_collecte'])) ?><?= $d['creneau'] ? ' · ' . htmlspecialchars($d['creneau']) : '' ?></span><?php endif; ?>
+                    <?php if ($d['date_collecte']): ?><span><?= $d['mode'] === 'atelier' ? 'Dépôt' : 'Collecte' ?> <?= htmlspecialchars($fmtJour($d['date_collecte'])) ?><?= $d['creneau'] ? ' · ' . htmlspecialchars($d['creneau']) : '' ?></span><?php endif; ?>
                     <?php if ($tab === 'a_livrer' && $d['nb_pas_prets']): ?><span class="tp-warn"><?= (int) $d['nb_pas_prets'] ?> pas encore prêt<?= $d['nb_pas_prets'] > 1 ? 's' : '' ?></span><?php endif; ?>
                     <?php if ($tab === 'a_confirmer'): ?><span>Reçue le <?= htmlspecialchars(date('d/m à H:i', strtotime($d['created_at']))) ?></span><?php endif; ?>
                 </div>
