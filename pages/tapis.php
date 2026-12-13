@@ -118,6 +118,7 @@ $fmtJour = fn($d) => $d ? $jours[(int) date('w', strtotime($d))] . ' ' . date('d
                     <?= tapisBadge($d['statut'], true) ?>
                     <?php if ($d['mode'] === 'atelier'): ?><span class="tp-badge tp-badge-rose">Dépôt atelier</span><?php endif; ?>
                     <?php if ($d['nb_anomalie']): ?><span class="tp-badge tp-badge-red">⚠ Anomalie</span><?php endif; ?>
+                    <?php if ($d['statut'] === 'confirmee' && $d['date_collecte'] === date('Y-m-d', strtotime('+1 day')) && !isset(tapisSmsSent((int) $d['id'])['rappel'])): ?><span class="tp-badge tp-badge-blue">💬 Rappel à envoyer</span><?php endif; ?>
                 </div>
                 <div class="tp-card-meta">
                     <span><?= (int) $d['nb'] ?> tapis</span>

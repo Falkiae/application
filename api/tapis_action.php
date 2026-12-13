@@ -214,6 +214,27 @@ case 'deliver':
     addNotification($uid, 'create', $sid, currentUserName() . ' a livré ' . count($todo) . ' tapis (' . $d['nom'] . ', ' . tapisMoney($montant) . ')');
     jsonResponse(['ok' => true, 'service_id' => $sid]);
 
+case 'sms_log':
+    $d = tpDemande($db, (int) $_POST['demande_id']);
+    $m = (string) ($_POST['moment'] ?? '');
+    if (!isset(TAPIS_SMS[$m])) jsonResponse(['error' => 'Message inconnu']);
+    tapisLog(null, (int) $d['id'], 'sms', 'SMS ' . mb_strtolower(TAPIS_SMS[$m]['label']) . ' envoyé');
+    jsonResponse(['ok' => true, 'at' => date('d/m')]);
+
+case 'sms_templates':
+    if (!isAdmin()) jsonResponse(['error' => 'Réservé à l\'administrateur'], 403);
+    foreach (TAPIS_SMS as $k => $m) foreach (['home', 'atelier'] as $v) {
+        $t = trim(str_replace("\r", '', (string) ($_POST[$k . '_' . $v] ?? '')));
+        setSetting('tapis_sms_' . $k . '_' . $v, ($t === '' || $t === $m[$v]) ? '' : mb_substr($t, 0, 1000));
+    }
+    $maps = trim((string) ($_POST['maps'] ?? ''));
+    if ($maps !== '' && !preg_match('#^https://\S+$#', $maps)) jsonResponse(['error' => 'Le lien Google Maps doit commencer par https://']);
+    setSetting('tapis_sms_maps', $maps === TAPIS_SMS_MAPS ? '' : $maps);
+    $at = trim((string) ($_POST['atelier'] ?? ''));
+    setSetting('tapis_sms_atelier', $at === TAPIS_SMS_ATELIER ? '' : mb_substr($at, 0, 200));
+    setSetting('tapis_sms_tel', mb_substr(trim((string) ($_POST['tel'] ?? '')), 0, 40));
+    jsonResponse(['ok' => true]);
+
 case 'settings':
     if (!isAdmin()) jsonResponse(['error' => 'Réservé à l\'administrateur'], 403);
     $url = trim($_POST['site_url'] ?? '');

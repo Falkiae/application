@@ -318,3 +318,74 @@ function tapisCleaningTypeId(PDO $db): int {
     $db->prepare("INSERT INTO cleaning_types (label, sort_order) VALUES ('Tapis', ?)")->execute([$max + 1]);
     return (int) $db->lastInsertId();
 }
+
+/* ── SMS pré-remplis (envoi depuis le téléphone ; un envoi automatique pourra s'ajouter plus tard) ── */
+
+const TAPIS_SMS = [
+    'confirmation' => ['label' => 'Confirmation', 'button' => 'SMS de confirmation',
+        'home'    => "Bonjour {prenom}, c'est Keepnew. Votre enlèvement de tapis est confirmé le {date}, {creneau}, à l'adresse : {adresse}. Total : {total}. Merci d'être présent(e). Vos tapis reviennent sous 10 jours. Keepnew",
+        'atelier' => "Bonjour {prenom}, c'est Keepnew. Votre dépôt de tapis est confirmé le {date}, {creneau}, à notre atelier : {atelier}. Total : {total}. Itinéraire : {itineraire}"],
+    'rappel' => ['label' => 'Rappel de la veille', 'button' => 'Rappel de la veille',
+        'home'    => "Bonjour {prenom}, petit rappel : nous passons demain {date}, {creneau}, pour enlever votre tapis. Merci d'être présent(e). Keepnew",
+        'atelier' => "Bonjour {prenom}, petit rappel : dépôt de votre tapis demain {date}, {creneau}, à l'atelier ({atelier}). Keepnew"],
+    'pret' => ['label' => 'Tapis prêt', 'button' => 'Tapis prêt',
+        'home'    => "Bonjour {prenom}, bonne nouvelle : votre tapis est propre ! Nous vous appelons pour convenir de la livraison. Keepnew",
+        'atelier' => "Bonjour {prenom}, votre tapis est prêt à être repris à l'atelier ({atelier}). Keepnew"],
+];
+const TAPIS_SMS_ATELIER = 'Rue des Cyclistes Frontières 24, 4600 Visé';
+const TAPIS_SMS_MAPS = 'https://maps.google.com/?q=Rue+des+Cyclistes+Fronti%C3%A8res+24,+4600+Vis%C3%A9';
+
+function tapisSmsTemplate(string $moment, string $variant): string {
+    $variant = $variant === 'atelier' ? 'atelier' : 'home';
+    $t = trim(getSetting('tapis_sms_' . $moment . '_' . $variant, ''));
+    return $t !== '' ? $t : (TAPIS_SMS[$moment][$variant] ?? '');
+}
+
+/** Numéro au format international (+32…) pour le lien sms:. */
+function tapisSmsPhone(?string $tel): string {
+    $t = preg_replace('/[^\d+]/', '', (string) $tel);
+    if ($t === '') return '';
+    if (str_starts_with($t, '00')) $t = '+' . substr($t, 2);
+    elseif (str_starts_with($t, '0')) $t = '+32' . substr($t, 1);
+    elseif (!str_starts_with($t, '+')) $t = '+' . $t;
+    return $t;
+}
+
+function tapisSmsVars(array $d): array {
+    $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+    $date = !empty($d['date_collecte']) ? $jours[(int) date('w', strtotime($d['date_collecte']))] . ' ' . date('d/m', strtotime($d['date_collecte'])) : '';
+    $parts = preg_split('/\s+/u', trim((string) $d['nom']));
+    $series = []; $nb = 0;
+    if (!empty($d['id'])) {
+        $st = getDB()->prepare("SELECT numero_serie FROM tapis WHERE demande_id = ? AND statut != 'annule'");
+        $st->execute([$d['id']]);
+        foreach ($st->fetchAll() as $r) { $nb++; if ($r['numero_serie']) $series[] = $r['numero_serie']; }
+    }
+    $total = (float) ($d['total'] ?? 0);
+    return [
+        '{prenom}' => $parts[0] ?? '', '{nom}' => trim((string) $d['nom']), '{date}' => $date, '{creneau}' => (string) ($d['creneau'] ?? ''),
+        '{adresse}' => (string) ($d['adresse'] ?? ''),
+        '{total}' => (fmod($total, 1.0) == 0.0 ? number_format($total, 0, ',', '.') : number_format($total, 2, ',', '.')) . ' €',
+        '{nb_tapis}' => (string) $nb, '{series}' => implode(', ', $series),
+        '{atelier}' => getSetting('tapis_sms_atelier', '') ?: TAPIS_SMS_ATELIER,
+        '{itineraire}' => getSetting('tapis_sms_maps', '') ?: TAPIS_SMS_MAPS,
+        '{telephone_keepnew}' => getSetting('tapis_sms_tel', ''),
+    ];
+}
+
+/** Texte final et numéro pour un moment donné. Réutilisable par un futur envoi automatique. */
+function tapisSmsRender(string $moment, array $d, ?string $template = null): array {
+    $tpl = $template ?? tapisSmsTemplate($moment, (string) ($d['mode'] ?? 'home'));
+    $txt = strtr($tpl, tapisSmsVars($d));
+    $txt = preg_replace(['/[ \t]{2,}/u', '/ +([,.])/u', '/,\s*,/u'], [' ', '$1', ','], $txt);
+    return ['text' => trim($txt), 'phone' => tapisSmsPhone($d['telephone'] ?? '')];
+}
+
+/** Derniers envois SMS d'une demande : [moment => date]. */
+function tapisSmsSent(int $demandeId): array {
+    $st = getDB()->prepare("SELECT details, MAX(created_at) AS at FROM tapis_history WHERE demande_id = ? AND action = 'sms' GROUP BY details");
+    $st->execute([$demandeId]);
+    $out = [];
+    foreach ($st->fetchAll() as $r) foreach (TAPIS_SMS as $k => $m) if ($r['details'] === 'SMS ' . mb_strtolower($m['label']) . ' envoyé') $out[$k] = $r['at'];
+    return $out;
+}

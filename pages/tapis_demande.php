@@ -26,6 +26,14 @@ $montantDefaut = abs($sumPrix - (float) $d['sous_total']) < 0.01 && count($aLivr
 $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 $fmtJour = fn($x) => $x ? $jours[(int) date('w', strtotime($x))] . ' ' . date('d/m/Y', strtotime($x)) : '—';
 $tel = preg_replace('/[^\d+]/', '', (string) $d['telephone']);
+$smsSent = tapisSmsSent($id);
+$smsReady = (bool) array_filter($actifs, fn($t) => in_array($t['statut'], ['controle', 'livre'], true));
+$sms = [];
+if ($open && $tel) foreach (TAPIS_SMS as $k => $m) {
+    $r = tapisSmsRender($k, $d);
+    $sms[$k] = ['label' => $m['button'], 'title' => $m['label'], 'text' => $r['text'], 'phone' => $r['phone'],
+                'sent' => isset($smsSent[$k]) ? date('d/m', strtotime($smsSent[$k])) : '', 'disabled' => $k === 'pret' && !$smsReady];
+}
 ?>
 <div class="tp-page">
     <a class="tp-back" href="index.php?page=tapis">← Tous les tapis</a>
@@ -59,6 +67,34 @@ $tel = preg_replace('/[^\d+]/', '', (string) $d['telephone']);
             <?php if ($d['notes_internes']): ?><div><dt>Notes internes</dt><dd><?= nl2br(htmlspecialchars($d['notes_internes'])) ?></dd></div><?php endif; ?>
         </dl>
 
+        <?php if ($sms): ?>
+        <div class="tp-sms-box<?= !isset($smsSent['confirmation']) ? ' tp-sms-box--hot' : '' ?>" id="tpSmsBox">
+            <div class="tp-sms-head"><strong>💬 Prévenir le client</strong>
+                <?php if (!isset($smsSent['confirmation'])): ?><span class="tp-muted">Demande confirmée : envoyez-lui le SMS de confirmation.</span><?php endif; ?></div>
+            <div class="tp-sms-btns">
+                <?php foreach ($sms as $k => $m): ?>
+                <button type="button" class="btn btn-sm <?= $m['sent'] ? 'btn-outline' : ($k === 'confirmation' ? 'btn-primary' : 'btn-outline') ?>" data-sms="<?= $k ?>"<?= $m['disabled'] ? ' disabled title="Disponible quand un tapis est contrôlé"' : '' ?>>
+                    <?= htmlspecialchars($m['label']) ?><?php if ($m['sent']): ?> <span class="tp-sms-ok">✓ envoyé le <?= $m['sent'] ?></span><?php endif; ?>
+                </button>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <dialog class="tp-sms-dlg" id="tpSmsDlg">
+            <form method="dialog">
+                <h3 class="card-section-title" data-sms-title></h3>
+                <p class="tp-muted">À <?= htmlspecialchars($d['nom']) ?> · <?= htmlspecialchars($d['telephone']) ?></p>
+                <textarea class="form-input" rows="7" data-sms-text></textarea>
+                <p class="tp-hint" data-sms-count></p>
+                <div class="tp-actions">
+                    <a class="btn btn-primary" data-sms-open href="#">📱 Ouvrir dans Messages</a>
+                    <button type="button" class="btn btn-outline" data-sms-copy>Copier le texte</button>
+                    <button type="button" class="btn btn-outline" data-sms-done>Marquer comme envoyé</button>
+                    <button class="btn btn-outline" value="cancel">Fermer</button>
+                </div>
+            </form>
+        </dialog>
+        <?php endif; ?>
+
         <div class="tp-actions">
             <?php if ($d['statut'] === 'nouvelle'): ?>
             <button class="btn btn-primary" data-act="confirm">Confirmer la demande</button>
@@ -76,6 +112,7 @@ $tel = preg_replace('/[^\d+]/', '', (string) $d['telephone']);
             <a class="btn btn-outline" target="_blank" href="index.php?page=tapis_print&demande=<?= $id ?>">🖨 Étiquettes</a>
             <?php endif; ?>
         </div>
+
 
         <form id="tpEdit" class="tp-edit" hidden>
             <div class="tp-grid2">
@@ -196,6 +233,39 @@ $tel = preg_replace('/[^\d+]/', '', (string) $d['telephone']);
         if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
         tpRun(b, async () => { await tpPost(b.dataset.act, { demande_id: DID }); reload(); });
     }));
+    const SMS = <?= json_encode($sms, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+    const dlg = document.getElementById('tpSmsDlg');
+    if (dlg) {
+        const ta = dlg.querySelector('[data-sms-text]'), cnt = dlg.querySelector('[data-sms-count]'), open = dlg.querySelector('[data-sms-open]');
+        let cur = null;
+        const sync = () => {
+            const t = ta.value;
+            cnt.textContent = t.length + ' caractères';
+            const sep = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? '&' : '?';
+            open.href = 'sms:' + cur.phone + sep + 'body=' + encodeURIComponent(t);
+        };
+        const logSent = async () => {
+            const r = await tpPost('sms_log', { demande_id: DID, moment: cur.key });
+            const b = document.querySelector('[data-sms="' + cur.key + '"]');
+            b.querySelector('.tp-sms-ok')?.remove();
+            b.insertAdjacentHTML('beforeend', ' <span class="tp-sms-ok">✓ envoyé le ' + r.at + '</span>');
+            b.classList.replace('btn-primary', 'btn-outline');
+        };
+        ta.addEventListener('input', sync);
+        document.querySelectorAll('[data-sms]').forEach(b => b.addEventListener('click', () => {
+            cur = { key: b.dataset.sms, ...SMS[b.dataset.sms] };
+            if (cur.sent && !confirm('Ce SMS a déjà été envoyé le ' + cur.sent + '. Le renvoyer ?')) return;
+            dlg.querySelector('[data-sms-title]').textContent = cur.title;
+            ta.value = cur.text; sync(); dlg.showModal();
+        }));
+        open.addEventListener('click', () => { logSent().catch(() => {}); setTimeout(() => dlg.close(), 300); });
+        dlg.querySelector('[data-sms-copy]').addEventListener('click', async () => {
+            try { await navigator.clipboard.writeText(ta.value); } catch (e) { ta.select(); document.execCommand('copy'); }
+            tpToast('Texte copié');
+        });
+        const done = dlg.querySelector('[data-sms-done]');
+        done.addEventListener('click', () => tpRun(done, async () => { await logSent(); dlg.close(); tpToast('Noté comme envoyé'); done.disabled = false; done.textContent = 'Marquer comme envoyé'; }));
+    }
     document.querySelectorAll('[data-cancel-tapis]').forEach(b => b.addEventListener('click', () => {
         if (!confirm('Retirer ce tapis de la demande ?')) return;
         tpRun(b, async () => { await tpPost('cancel_tapis', { tapis_id: b.dataset.cancelTapis }); reload(); });
