@@ -155,11 +155,12 @@ $fmtJour = fn($d) => $d ? $jours[(int) date('w', strtotime($d))] . ' ' . date('d
 
     <p class="tp-foot"><?= $lastSync ? 'Dernière synchronisation avec le site : ' . htmlspecialchars(date('d/m/Y à H:i', strtotime($lastSync))) : ($configured ? 'Pas encore synchronisé.' : '') ?></p>
 </div>
+<script src="assets/js/tapis.js?v=<?= filemtime(__DIR__ . '/../assets/js/tapis.js') ?>"></script>
 <script>
 document.getElementById('tpSyncBtn')?.addEventListener('click', e => tpRun(e.currentTarget, async () => {
     const r = await tpPost('sync');
     if (!r.ok) throw new Error(r.error === 'not_configured' ? 'Liaison non configurée' : r.error);
-    tpToast(r.imported ? r.imported + ' nouvelle(s) demande(s) importée(s)' : 'Aucune nouvelle demande');
+    tpToast(r.skipped ? 'Synchronisation déjà en cours, réessayez dans quelques secondes' : (r.imported ? r.imported + ' nouvelle(s) demande(s) importée(s)' : 'Aucune nouvelle demande'));
     setTimeout(() => location.reload(), 900);
 }));
 </script>
