@@ -215,4 +215,7 @@ function initSchema(PDO $pdo): void {
         $pdo->exec("ALTER TABLE cash_movements_new RENAME TO cash_movements");
         $pdo->exec("PRAGMA foreign_keys=ON");
     }
+    // Suivi des tapis (demandes du site keepnew.be)
+    require_once __DIR__ . '/lib/tapis.php';
+    tapisInitSchema($pdo);
 }

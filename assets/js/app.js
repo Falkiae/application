@@ -27,7 +27,20 @@ function closeNotifPanel() {
     document.getElementById('notifOverlay').classList.remove('show');
 }
 
+// Demandes de tapis : synchronisation discrète avec le site (le serveur limite à 1 appel / 2 min)
+let _tapisSyncAt = 0;
+function autoSyncTapis() {
+    if (Date.now() - _tapisSyncAt < 120000) return;
+    _tapisSyncAt = Date.now();
+    const csrf = document.getElementById('csrfToken')?.value;
+    if (!csrf) return;
+    const fd = new FormData();
+    fd.append('csrf_token', csrf); fd.append('action', 'sync'); fd.append('auto', '1');
+    fetch('api/tapis_action.php', { method: 'POST', body: fd }).catch(() => {});
+}
+
 async function loadNotifications(markVisible = false) {
+    autoSyncTapis();
     try {
         const res = await fetch('api/notifications.php');
         const data = await res.json();

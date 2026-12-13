@@ -11,13 +11,14 @@ $page = $_GET['page'] ?? 'dashboard';
 
 // Whitelist of allowed pages
 $publicPages = ['login'];
-$adminPages = ['admin/index', 'admin/techniciens', 'admin/types', 'admin/historique', 'admin/pointage_historique', 'notes'];
+$adminPages = ['admin/index', 'admin/techniciens', 'admin/types', 'admin/historique', 'admin/pointage_historique', 'admin/tapis', 'notes'];
 $allPages = [
     'dashboard', 'login',
     'prestation_new', 'prestation_edit', 'prestations',
     'cash', 'export',
     'abonnements', 'abonnement_detail',
     'stats', 'pointage', 'notes',
+    'tapis', 'tapis_demande', 'tapis_fiche', 'tapis_lundi', 'tapis_print', 'admin/tapis',
     'admin/index', 'admin/techniciens', 'admin/types', 'admin/historique', 'admin/pointage_historique'
 ];
 
@@ -36,6 +37,12 @@ if (in_array($page, $adminPages)) {
 // Login page: minimal layout
 if ($page === 'login') {
     include __DIR__ . '/pages/login.php';
+    exit;
+}
+
+// Impression des étiquettes / bon de remise : page autonome
+if ($page === 'tapis_print') {
+    include __DIR__ . '/pages/tapis_print.php';
     exit;
 }
 
@@ -58,6 +65,8 @@ if (isLoggedIn()) {
 }
 
 $currentPage = $page;
+$tapisBadge = 0;
+try { require_once __DIR__ . '/lib/tapis.php'; $tc = tapisCounts(); $tapisBadge = $tc['a_confirmer'] + $tc['a_controler']; } catch (Throwable $e) {}
 $pageTitle = match($page) {
     'dashboard'          => 'Tableau de bord',
     'prestation_new'     => 'Nouvelle prestation',
@@ -75,6 +84,11 @@ $pageTitle = match($page) {
     'admin/types'        => 'Types de nettoyage',
     'admin/historique'   => 'Historique',
     'admin/pointage_historique' => 'Historique pointages',
+    'admin/tapis'        => 'Liaison tapis',
+    'tapis'              => 'Tapis',
+    'tapis_demande'      => 'Demande tapis',
+    'tapis_fiche'        => 'Fiche tapis',
+    'tapis_lundi'        => 'Départs & retours tapis',
     default              => 'Keepnew'
 };
 ?>
@@ -123,6 +137,11 @@ $pageTitle = match($page) {
             <a href="index.php?page=abonnements" class="nav-item <?= str_starts_with($currentPage, 'abonnement') ? 'active' : '' ?>">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 4v5"/><path d="M15 4v5"/><path d="M8 14h4"/><path d="M8 17h8"/></svg>
                 <span>Abonnements</span>
+            </a>
+            <a href="index.php?page=tapis" class="nav-item <?= str_starts_with($currentPage, 'tapis') ? 'active' : '' ?>">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="1.5"/><rect x="7.5" y="6.5" width="9" height="11" rx=".5"/><path d="M12 9.5l2 2.5-2 2.5-2-2.5z"/><path d="M6 3V1.5M9 3V1.5M12 3V1.5M15 3V1.5M18 3V1.5M6 22.5V21M9 22.5V21M12 22.5V21M15 22.5V21M18 22.5V21"/></svg>
+                <span>Tapis</span>
+                <?php if ($tapisBadge): ?><span class="nav-badge"><?= $tapisBadge > 9 ? '9+' : $tapisBadge ?></span><?php endif; ?>
             </a>
             <a href="index.php?page=stats" class="nav-item <?= $currentPage === 'stats' ? 'active' : '' ?>">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
@@ -243,7 +262,7 @@ $pageTitle = match($page) {
     <input type="hidden" id="csrfToken" value="<?= htmlspecialchars($csrfToken) ?>">
     <input type="hidden" id="currentUserId" value="<?= currentUserId() ?>">
 
-    <script src="assets/js/app.js"></script>
+    <script src="assets/js/app.js?v=<?= filemtime(__DIR__ . '/assets/js/app.js') ?>"></script>
     <script>
     // QR overlay
     function openQR()  { document.getElementById('qrOverlay').classList.add('open'); }

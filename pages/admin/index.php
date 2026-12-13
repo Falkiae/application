@@ -57,6 +57,14 @@ rsort($backupFiles);
             </div>
             <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
         </a>
+        <a href="index.php?page=admin/tapis" class="admin-link-card">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="1.5"/><rect x="7.5" y="6.5" width="9" height="11" rx=".5"/></svg>
+            <div>
+                <strong>Liaison tapis (site keepnew.be)</strong>
+                <span><?= getSetting('tapis_site_token', '') !== '' ? 'Configurée' : 'À configurer' ?></span>
+            </div>
+            <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </a>
         <a href="index.php?page=admin/historique" class="admin-link-card">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             <div>
