@@ -26,6 +26,10 @@ if ($ids) {
     $rows = $s->fetchAll();
 }
 $bon = $lot && !empty($_GET['bon']);
+// Page d'origine pour le bouton « Retour » (l'impression s'ouvre dans un nouvel onglet : pas d'historique)
+if (!empty($_GET['demande'])) $backUrl = 'index.php?page=tapis_demande&id=' . (int) $_GET['demande'];
+elseif (!empty($_GET['tapis'])) $backUrl = 'index.php?page=tapis_fiche&id=' . (int) $_GET['tapis'];
+else $backUrl = 'index.php?page=tapis_lundi';
 $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
 $base = ($https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'app.keepnew.be') . rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php')), '/') . '/index.php?page=tapis_fiche&serie=';
 $fd = fn($x) => $x ? date('d/m/Y', strtotime($x)) : '';
@@ -75,10 +79,16 @@ body { margin: 0; font-family: Poppins, Arial, sans-serif; color: #13162f; backg
 </head>
 <body>
 <div class="bar">
-    <a href="javascript:history.back()">← Retour</a>
+    <a href="<?= htmlspecialchars($backUrl) ?>" id="tpBack">← Retour</a>
     <span><?= count($rows) ?> tapis<?= $lot ? ' · lot #' . (int) $lot['id'] : '' ?></span>
     <button onclick="window.print()">Imprimer</button>
 </div>
+<script>
+// Ouvert dans un nouvel onglet depuis l'application : on ferme l'onglet pour revenir à la page d'origine.
+document.getElementById('tpBack').addEventListener('click', function (e) {
+    if (window.opener && !window.opener.closed) { e.preventDefault(); try { window.opener.focus(); } catch (x) {} window.close(); }
+});
+</script>
 <?php if (!$rows): ?>
 <div class="empty">Aucun tapis collecté à imprimer.</div>
 <?php elseif ($bon): ?>
