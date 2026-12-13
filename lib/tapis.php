@@ -205,16 +205,20 @@ function tapisSyncFromSite(bool $auto = false): array {
     $token = trim(getSetting('tapis_site_token', ''));
     if ($url === '' || $token === '') return ['ok' => false, 'imported' => 0, 'error' => 'not_configured'];
 
-    // Limite : un passage automatique au plus toutes les 2 minutes, manuel toutes les 10 s
+    // Limite : un passage automatique au plus toutes les 2 minutes, manuel toutes les 10 s.
+    // Après un refus du site (jeton), plus d'essai automatique pendant 15 minutes (évite le blocage par le site).
     $last = (int) getSetting('tapis_sync_attempt_at', '0');
     if (time() - $last < ($auto ? 120 : 10)) return ['ok' => true, 'imported' => 0, 'skipped' => true];
+    if ($auto && time() < (int) getSetting('tapis_sync_pause_until', '0')) return ['ok' => true, 'imported' => 0, 'skipped' => true];
     setSetting('tapis_sync_attempt_at', (string) time());
 
     $res = tapisHttp('GET', $url, $token);
     if (!$res['ok']) {
+        if (!empty($res['refused'])) setSetting('tapis_sync_pause_until', (string) (time() + 900));
         setSetting('tapis_sync_error', $res['error'] . ' (' . date('d/m H:i') . ')');
         return ['ok' => false, 'imported' => 0, 'error' => $res['error']];
     }
+    setSetting('tapis_sync_pause_until', '0');
     $data = json_decode($res['body'], true);
     if (!is_array($data) || empty($data['ok']) || !isset($data['requests']) || !is_array($data['requests'])) {
         setSetting('tapis_sync_error', 'Réponse inattendue du site (' . date('d/m H:i') . ')');
@@ -282,7 +286,7 @@ function tapisHttp(string $method, string $url, string $token, ?string $json = n
     if (!preg_match('#^https?://#i', $url)) return ['ok' => false, 'error' => 'Adresse du site invalide'];
     if (!function_exists('curl_init')) return ['ok' => false, 'error' => 'Extension cURL absente'];
     $ch = curl_init($url);
-    $headers = ['Authorization: Bearer ' . $token, 'Accept: application/json'];
+    $headers = ['Authorization: Bearer ' . $token, 'X-Keepnew-Token: ' . $token, 'Accept: application/json'];
     if ($json !== null) $headers[] = 'Content-Type: application/json';
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10, CURLOPT_CONNECTTIMEOUT => 5,
@@ -295,8 +299,11 @@ function tapisHttp(string $method, string $url, string $token, ?string $json = n
     $err  = curl_error($ch);
     curl_close($ch);
     if ($body === false) return ['ok' => false, 'error' => 'Site injoignable : ' . $err];
-    if ($code === 401) return ['ok' => false, 'error' => 'Jeton refusé par le site'];
-    if ($code === 429) return ['ok' => false, 'error' => 'Trop de tentatives refusées : réessayez dans 15 minutes'];
+    $err = (string) ((json_decode((string) $body, true) ?: [])['error'] ?? '');
+    if ($code === 401 && $err === 'token_missing') return ['ok' => false, 'refused' => true, 'error' => "Le site ne reçoit pas le jeton (filtrage du serveur) : vérifiez que la dernière version du site est en ligne"];
+    if ($code === 401) return ['ok' => false, 'refused' => true, 'error' => 'Jeton différent de celui du site : régénérez-le sur le site (Réglages › Application interne) et recollez-le ici'];
+    if ($code === 429) return ['ok' => false, 'refused' => true, 'error' => "Trop d'essais refusés : le site bloque pendant 15 minutes, réessayez ensuite"];
+    if ($code === 403 && $err === 'https_required') return ['ok' => false, 'error' => "Utilisez l'adresse en https://"];
     if ($code !== 200) return ['ok' => false, 'error' => 'Erreur du site (HTTP ' . $code . ')'];
     return ['ok' => true, 'body' => (string) $body];
 }

@@ -219,10 +219,11 @@ case 'settings':
     $url = trim($_POST['site_url'] ?? '');
     if ($url !== '' && !preg_match('#^https?://[^\s]+$#i', $url)) jsonResponse(['error' => 'Adresse invalide']);
     setSetting('tapis_site_url', $url);
-    $tok = trim($_POST['site_token'] ?? '');
+    $tok = preg_replace('/[\s"\'`«»]+/u', '', (string) ($_POST['site_token'] ?? ''));
     if ($tok !== '') setSetting('tapis_site_token', $tok);
     if (($_POST['clear_token'] ?? '') === '1') setSetting('tapis_site_token', '');
     setSetting('tapis_sync_attempt_at', '0');
+    setSetting('tapis_sync_pause_until', '0');
     $test = ($url !== '' && getSetting('tapis_site_token', '') !== '') ? tapisSyncFromSite(false) : null;
     jsonResponse(['ok' => true, 'test' => $test]);
 

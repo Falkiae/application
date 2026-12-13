@@ -1,7 +1,8 @@
 <?php
 require_once __DIR__ . '/../../lib/tapis.php';
 $url = getSetting('tapis_site_url', '');
-$hasToken = getSetting('tapis_site_token', '') !== '';
+$token = getSetting('tapis_site_token', '');
+$hasToken = $token !== '';
 $last = getSetting('tapis_last_sync', '');
 $err = getSetting('tapis_sync_error', '');
 $db = getDB();
@@ -19,7 +20,7 @@ $nbDemandes = (int) $db->query("SELECT COUNT(*) FROM tapis_demandes")->fetchColu
         <form id="tpSettings">
             <div class="form-group"><label class="form-label">Adresse des demandes</label><input class="form-input" name="site_url" value="<?= htmlspecialchars($url) ?>" placeholder="https://keepnew.be/api/tapis/demandes"></div>
             <div class="form-group">
-                <label class="form-label">Jeton <?= $hasToken ? '<span class="tp-badge tp-badge-green">enregistré</span>' : '' ?></label>
+                <label class="form-label">Jeton <?= $hasToken ? '<span class="tp-badge tp-badge-green">enregistré, se termine par …' . htmlspecialchars(substr($token, -4)) . '</span>' : '' ?></label>
                 <input class="form-input" name="site_token" type="password" autocomplete="off" placeholder="<?= $hasToken ? 'Laisser vide pour garder le jeton actuel' : 'kn_…' ?>">
             </div>
             <div class="tp-actions">
